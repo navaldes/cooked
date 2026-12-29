@@ -1,0 +1,49 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg: #F2F2F7;
+    --surface: #FFFFFF;
+    --surface2: #F2F2F7;
+    --border: #E5E7EB;
+    --text: #0D0D0D;
+    --text-muted: #6B7280;
+    --brand: #00C9A7;
+    --accent: #FF3D00;
+  }
+
+  .dark {
+    --bg: #0D0D0D;
+    --surface: #1C1C1E;
+    --surface2: #2C2C2E;
+    --border: #3A3A3C;
+    --text: #FFFFFF;
+    --text-muted: #8E8E93;
+    --brand: #00E5BF;
+    --accent: #FF3D00;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    transition: background-color 0.2s, color 0.2s;
+  }
+}
+
+@layer utilities {
+  .bg-fuud-bg       { background-color: var(--bg); }
+  .bg-fuud-surface  { background-color: var(--surface); }
+  .bg-fuud-surface2 { background-color: var(--surface2); }
+  .text-fuud        { color: var(--text); }
+  .text-fuud-muted  { color: var(--text-muted); }
+  .border-fuud      { border-color: var(--border); }
+  .text-brand       { color: var(--brand); }
+  .bg-brand         { background-color: var(--brand); }
+  .text-accent      { color: var(--accent); }
+  .bg-accent        { background-color: var(--accent); }
+}
