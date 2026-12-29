@@ -4,7 +4,6 @@ import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import jwt from '@fastify/jwt'
 import { Server } from 'socket.io'
-import { createServer } from 'http'
 import { registerSocketHandlers } from './socket/index'
 import { authRoutes } from './auth/routes'
 import { userRoutes } from './users/routes'
@@ -26,20 +25,15 @@ async function main() {
   await fastify.register(authRoutes)
   await fastify.register(userRoutes)
 
-  const httpServer = createServer(fastify.server)
-
-  const io = new Server(httpServer, {
+  const io = new Server(fastify.server, {
     cors: { origin: true, methods: ['GET', 'POST'], credentials: true },
   })
 
   registerSocketHandlers(io)
 
-  await fastify.ready()
-
-  httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 API running on http://localhost:${PORT}`)
-    console.log(`🔌 Socket.io ready`)
-  })
+  await fastify.listen({ port: PORT, host: '0.0.0.0' })
+  console.log(`🚀 API running on http://localhost:${PORT}`)
+  console.log(`🔌 Socket.io ready`)
 }
 
 main().catch((err) => {
