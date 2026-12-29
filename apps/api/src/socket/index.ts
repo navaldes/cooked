@@ -13,6 +13,10 @@ import {
   generateCommentary,
 } from '@fuud/game-engine'
 import { getPackById, PACKS } from '../packs'
+import { prisma } from '../db'
+
+/** Verifies an access token and returns the user id, or throws. */
+export type VerifyToken = (token: string) => string
 
 const CreateRoomPayloadSchema = z.object({
   displayName: z.string().min(1).max(24),
@@ -38,9 +42,27 @@ function broadcastRoom(io: Server, room: Room) {
   io.to(room.code).emit('room:updated', room)
 }
 
-export function registerSocketHandlers(io: Server) {
+export function registerSocketHandlers(io: Server, verifyToken: VerifyToken) {
+  // Optional auth: a valid token links this socket to an account; anything
+  // else (no token, expired, invalid) plays as a guest.
+  io.use((socket, next) => {
+    const token = socket.handshake.auth?.token
+    if (typeof token === 'string' && token) {
+      try {
+        socket.data.userId = verifyToken(token)
+      } catch {
+        socket.data.authError = true
+      }
+    }
+    next()
+  })
+
   io.on('connection', (socket: Socket) => {
-    console.log(`[socket] connected: ${socket.id}`)
+    console.log(`[socket] connected: ${socket.id}${socket.data.userId ? ` (user ${socket.data.userId})` : ' (guest)'}`)
+    socket.emit('auth:status', {
+      authenticated: Boolean(socket.data.userId),
+      tokenRejected: Boolean(socket.data.authError),
+    })
 
     // ── Create Room ──────────────────────────────────────────────────────────
     socket.on('room:create', (raw: unknown) => {
@@ -167,6 +189,7 @@ function endRound(io: Server, code: string) {
     rooms.set(code, finished)
     broadcastRoom(io, finished)
     io.to(code).emit('game:ended', { champion, commentary })
+    void saveGameResults(io, finished)
     return
   }
 
@@ -181,4 +204,34 @@ function endRound(io: Server, code: string) {
   votes.set(code, new Map())
   broadcastRoom(io, updated)
   startRoundTimer(io, code, nextRound.timeLimit)
+}
+
+async function saveGameResults(io: Server, room: Room) {
+  if (!room.pack || !room.champion) return
+  const userIds = new Set<string>()
+  for (const player of room.players) {
+    const userId = io.sockets.sockets.get(player.id)?.data.userId
+    if (typeof userId === 'string') userIds.add(userId)
+  }
+  if (userIds.size === 0) return
+
+  const ids = [...userIds]
+  const now = new Date()
+  try {
+    await prisma.$transaction([
+      prisma.gameResult.createMany({
+        data: ids.map((userId) => ({
+          userId,
+          packId: room.pack!.id,
+          packName: room.pack!.name,
+          champion: room.champion!.name,
+          totalRounds: room.currentRound,
+        })),
+      }),
+      prisma.user.updateMany({ where: { id: { in: ids } }, data: { lastPlayedAt: now } }),
+    ])
+    console.log(`[game] saved results for ${ids.length} player(s) in ${room.code}`)
+  } catch (err) {
+    console.error(`[game] failed to save results for ${room.code}:`, err)
+  }
 }

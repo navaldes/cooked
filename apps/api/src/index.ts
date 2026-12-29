@@ -29,7 +29,7 @@ async function main() {
     cors: { origin: true, methods: ['GET', 'POST'], credentials: true },
   })
 
-  registerSocketHandlers(io)
+  registerSocketHandlers(io, (token) => fastify.jwt.verify<{ sub: string }>(token).sub)
 
   await fastify.listen({ port: PORT, host: '0.0.0.0' })
   console.log(`🚀 API running on http://localhost:${PORT}`)
